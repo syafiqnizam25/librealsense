@@ -980,7 +980,7 @@ namespace librealsense
         uvc_device_info v4l_uvc_device::get_info_from_mipi_device_path(const std::string& video_path, const std::string& name,
                                                                        camera_identifier_v4l_mipi& mipi_id)
         {
-            auto dev_name = "/dev/" + name;
+            auto dev_name = name.compare(0, 9, "video-rs-") == 0 ? video_path : "/dev/" + name;
 
             std::string bus_info, card;
             v4l_mipi_logic::get_device_info(dev_name, bus_info, card);
@@ -1044,6 +1044,8 @@ namespace librealsense
         std::vector<node_info> v4l_uvc_device::get_mipi_rs_enum_nodes()
         {
             std::vector<node_info> mipi_rs_enum_nodes;
+            const char * alias_dir = std::getenv("RS2_MIPI_ALIAS_DIR");
+            const std::string video_prefix = alias_dir && *alias_dir ? std::string(alias_dir) + "/" : "/dev/";
 
             // Enumerate mipi nodes by links with usage of rs-enum script
             std::vector<std::string> video_sensors = {"depth", "color", "ir", "imu"};
@@ -1059,8 +1061,8 @@ namespace librealsense
                     int vfd = -1;
                     std::string device_path = v4l_mipi_logic::rs_enum_video_node_name(vs, i, false);
                     std::string device_md_path = v4l_mipi_logic::rs_enum_video_node_name(vs, i, true);
-                    std::string video_path = "/dev/" + device_path;
-                    std::string video_md_path = "/dev/" + device_md_path;
+                    std::string video_path = video_prefix + device_path;
+                    std::string video_md_path = video_prefix + device_md_path;
                     std::string dfu_device_path = v4l_mipi_logic::rs_enum_dfu_node_path(i);
                     uvc_device_info info{};
 
@@ -1092,7 +1094,7 @@ namespace librealsense
                     }
 
                     // Get subdev node (IPU6/IPU7 upstream) - controls and formats are issued on it
-                    std::string subdev_path = "/dev/" + v4l_mipi_logic::rs_enum_subdev_node_name(vs, i);
+                    std::string subdev_path = video_prefix + v4l_mipi_logic::rs_enum_subdev_node_name(vs, i);
                     vfd = open(subdev_path.c_str(), O_RDONLY | O_NONBLOCK);
                     if (vfd >= 0)
                     {
